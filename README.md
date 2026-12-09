@@ -1,5 +1,9 @@
 # Spacecraft Anomaly Detection Project
 
+## Live Demo
+
+Try the deployed Streamlit app: [Spacecraft Anomaly Detection · Streamlit](https://spacecraft-anomaly-detection-duxrnbek2bcc5mmksjeeza.streamlit.app/)
+
 ## Project Summary
 
 This project delivers a complete, end-to-end system for unsupervised anomaly detection on spacecraft telemetry data. The core capability uses an LSTM autoencoder trained exclusively on nominal (normal) sensor windows; anomalous windows produce significantly higher reconstruction error, enabling automated flagging for ground-based review.
