@@ -100,10 +100,6 @@
   </style>
 </head>
 <body>
-  <div class="top-actions">
-    <button class="copy-btn" id="copyBtn" onclick="copyToClipboard()">Copy to Clipboard</button>
-  </div>
-
   <div class="content" id="readmeContent">
     <h1>Spacecraft Anomaly Detection Project</h1>
 
