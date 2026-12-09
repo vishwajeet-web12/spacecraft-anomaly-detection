@@ -1,0 +1,54 @@
+project: spacecraft-anomaly-detection
+
+data:
+  n_samples: 50000
+  n_sensors: 5
+  train_frac: 0.6
+  val_frac: 0.2
+  test_frac: 0.2
+  anomaly_frac: 0.08
+  random_seed: 42
+
+  sensors:
+    - name: battery_voltage
+      unit: V
+      normal_mean: 28.0
+      normal_std: 0.3
+    - name: motor_temperature
+      unit: C
+      normal_mean: 45.0
+      normal_std: 2.0
+    - name: gyro_x
+      unit: deg/s
+      normal_mean: 0.0
+      normal_std: 0.05
+    - name: gyro_y
+      unit: deg/s
+      normal_mean: 0.0
+      normal_std: 0.05
+    - name: solar_current
+      unit: A
+      normal_mean: 5.0
+      normal_std: 0.4
+
+window:
+  seq_length: 50
+  stride: 10
+
+model:
+  latent_dim: 16
+  lstm_units: 64
+  dropout: 0.1
+  learning_rate: 0.001
+  epochs: 30
+  batch_size: 128
+
+anomaly:
+  anomaly:
+  anomaly_frac: 0.08          # fraction of windows containing injected anomalies
+  threshold_percentile: 95   # percentile of normal errors used as threshold
+  anomaly_types:
+    - drift
+    - spike
+    - dropout
+    - noise_burst

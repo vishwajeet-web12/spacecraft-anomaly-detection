@@ -1,0 +1,10 @@
+{
+  "seq_length": 50,
+  "n_features": 5,
+  "latent_dim": 16,
+  "lstm_units": 64,
+  "dropout": 0.1,
+  "learning_rate": 0.001,
+  "epochs": 30,
+  "batch_size": 128
+}
