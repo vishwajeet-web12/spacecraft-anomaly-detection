@@ -1,243 +1,119 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Spacecraft Anomaly Detection - README</title>
-  <style>
-    :root {
-      color-scheme: light;
-    }
-    body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      max-width: 800px;
-      margin: 0 auto;
-      padding: 20px;
-      background: #f8f9fa;
-      color: #212529;
-    }
-    .top-actions {
-      background: white;
-      padding: 20px;
-      border-radius: 8px;
-      margin-bottom: 24px;
-      border: 1px solid #e3e6e8;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
-    }
-    .copy-btn {
-      background: #0d6efd;
-      color: white;
-      border: none;
-      padding: 8px 16px;
-      font-size: 14px;
-      font-weight: 500;
-      border-radius: 4px;
-      cursor: pointer;
-      transition: background 0.2s;
-      float: right;
-    }
-    .copy-btn:hover {
-      background: #0b5ed7;
-    }
-    .copy-btn:focus {
-      outline: 2px solid #0d6efd;
-      outline-offset: 2px;
-    }
-    .copy-btn.copied {
-      background: #198754;
-    }
-    .copy-btn.copied:hover {
-      background: #18a558;
-    }
-    .copy-toast {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: #198754;
-      color: white;
-      padding: 8px 16px;
-      border-radius: 4px;
-      font-size: 14px;
-      display: none;
-      z-index: 1000;
-    }
-    .content {
-      line-height: 1.6;
-    }
-    .content h1, .content h2, .content h3 {
-      color: #343a40;
-      margin-top: 24px;
-      margin-bottom: 12px;
-    }
-    .content p {
-      margin-bottom: 16px;
-    }
-    .content code {
-      background: #e9ecef;
-      padding: 2px 6px;
-      border-radius: 3px;
-      font-size: 85%;
-    }
-    .content pre {
-      background: #e9ecef;
-      padding: 16px;
-      border-radius: 6px;
-      overflow-x: auto;
-      margin: 16px 0;
-    }
-    .content pre code {
-      background: transparent;
-      padding: 0;
-    }
-    .content .yaml {
-      background: #f8f9fa;
-      padding: 16px;
-      border-radius: 6px;
-      overflow-x: auto;
-      border: 1px solid #e3e6e8;
-      margin: 16px 0;
-    }
-  </style>
-</head>
-<body>
-  <div class="content" id="readmeContent">
-    <h1>Spacecraft Anomaly Detection Project</h1>
+# Spacecraft Anomaly Detection Project
 
-<h2>Project Summary</h2>
+## Project Summary
 
-<p>This project delivers a complete, end-to-end system for unsupervised anomaly detection on spacecraft telemetry data. The core capability uses an LSTM autoencoder trained exclusively on nominal (normal) sensor windows; anomalous windows produce significantly higher reconstruction error, enabling automated flagging for ground-based review.</p>
+This project delivers a complete, end-to-end system for unsupervised anomaly detection on spacecraft telemetry data. The core capability uses an LSTM autoencoder trained exclusively on nominal (normal) sensor windows; anomalous windows produce significantly higher reconstruction error, enabling automated flagging for ground-based review.
 
-<p>The implementation spans four interconnected components: synthetic data generation with physically-motivated anomaly types, model training using both TensorFlow/Keras and pure-Numpy backpropagation, real-time anomaly scoring via a web interface, and comprehensive evaluation with threshold tuning and performance visualization.</p>
+The implementation spans four interconnected components: synthetic data generation with physically-motivated anomaly types, model training using both TensorFlow/Keras and pure-Numpy backpropagation, real-time anomaly scoring via a web interface, and comprehensive evaluation with threshold tuning and performance visualization.
 
-<h2>Problem Addressed</h2>
+## Problem Addressed
 
-<p>Spacecraft operations generate continuous telemetry streams from diverse sensors—battery voltage, motor temperature, gyroscope axes, solar current. Detecting deviations from normal operation is critical for mission safety, but labeled anomaly data is rarely available on orbit. This project demonstrates a practical approach: train on normal-only data, score held-out windows, and surface candidates for operator review.</p>
+Spacecraft operations generate continuous telemetry streams from diverse sensors—battery voltage, motor temperature, gyroscope axes, solar current. Detecting deviations from normal operation is critical for mission safety, but labeled anomaly data is rarely available on orbit. This project demonstrates a practical approach: train on normal-only data, score held-out windows, and surface candidates for operator review.
 
-<h2>What Was Implemented</h2>
+## What Was Implemented
 
-<h3>Data Generation Module</h3>
+### Data Generation Module
 
-<p>Creates synthetic telemetry datasets with four injected anomaly types:</p>
+Creates synthetic telemetry datasets with four injected anomaly types:
 
-<ul>
-<li><strong>Sensor drift</strong>: Gradual voltage shift over a window of timesteps</li>
-<li><strong>Spike</strong>: Transient voltage surge lasting several steps</li>
-<li><strong>Dropout</strong>: Complete loss of one sensor channel for a subset of steps</li>
-<li><strong>Noise burst</strong>: Added Gaussian white noise exceeding normal variance</li>
-</ul>
+- **Sensor drift**: Gradual voltage shift over a window of timesteps
+- **Spike**: Transient voltage surge lasting several steps
+- **Dropout**: Complete loss of one sensor channel for a subset of steps
+- **Noise burst**: Added Gaussian white noise exceeding normal variance
 
-<p>The generator produces two CSV files:</p>
+The generator produces two CSV files:
 
-<ul>
-<li><strong>telemetry.csv</strong> — raw time-series data with timestamps and five sensor channels</li>
-<li><strong>anomaly_labels.csv</strong> — window-level labels identifying anomaly type or normal operation</li>
-</ul>
+- `telemetry.csv` — raw time-series data with timestamps and five sensor channels
+- `anomaly_labels.csv` — window-level labels identifying anomaly type or normal operation
 
-<p>Key parameters controllable via <code>configs/config.yaml</code>:</p>
+Key parameters controllable via `configs/config.yaml`:
 
-<ul>
-<li>Total timesteps and anomaly fraction</li>
-<li>Window length (<code>seq_length</code>) and stride for sliding-window extraction</li>
-<li>Sensor definitions with names and units</li>
-<li>Random seed for reproducibility</li>
-</ul>
+- Total timesteps and anomaly fraction
+- Window length (`seq_length`) and stride for sliding-window extraction
+- Sensor definitions with names and units
+- Random seed for reproducibility
 
-<h3>Model Architecture</h3>
+### Model Architecture
 
-<p>Two complementary implementations:</p>
+Two complementary implementations:
 
-<h4>NumPy version</h4>
+**NumPy version**: Pure Python/Numpy backpropagation-through-time. Includes custom `LSTMCell`, `LSTMRecurrent`, and `Dense` classes with gradient updates manually applied. Accepts `epochs`, `batch_size`, and `learning_rate` in the constructor. Useful for environments where TensorFlow is unavailable or for educational study of the learning dynamics.
 
-<p>Pure Python/Numpy backpropagation-through-time. Includes custom <code>LSTMCell</code>, <code>LSTMRecurrent</code>, and <code>Dense</code> classes with gradient updates manually applied. Accepts <code>epochs</code>, <code>batch_size</code>, and <code>learning_rate</code> in the constructor. Useful for environments where TensorFlow is unavailable or for educational study of the learning dynamics.</p>
+**TensorFlow/Keras version**: Wrapper around `tf.keras.layers.LSTM` and `tf.keras.Model`. Compiles with mean-squared-error loss and the Adam optimizer. Training uses `model.fit()`. The constructor does **not** accept `epochs` or `batch_size`; those are passed to `fit()`. Requires `tensorflow` to be installed.
 
-<h4>TensorFlow/Keras version</h4>
+Both implementations expose a consistent API:
 
-<p>Wrapper around <code>tf.keras.layers.LSTM</code> and <code>tf.keras.Model</code>. Compiles with mean-squared-error loss and the Adam optimizer. Training uses <code>model.fit()</code>. The constructor does <strong>not</strong> accept <code>epochs</code> or <code>batch_size</code>; those are passed to <code>fit()</code>. Requires <code>tensorflow</code> to be installed.</p>
+- `forward(x)` — returns reconstructed output and cache for gradient accumulation
+- `reconstruction_error(x)` — per-window MSE between input and reconstruction
+- `fit(x, **kwargs)` — training method (backend-dependent)
+- `save_weights(path)` / `load_weights(path)` — persistence
+- `history` attribute — training loss curve
 
-<p>Both implementations expose a consistent API:</p>
+A factory function `LSTMAutoencoder(config, use_keras=True/False)` selects the backend at instantiation time.
 
-<ul>
-<li><code>forward(x)</code> — returns reconstructed output and cache for gradient accumulation</li>
-<li><code>reconstruction_error(x)</code> — per-window MSE between input and reconstruction</li>
-<li><code>fit(x, **kwargs)</code> — training method (backend-dependent)</li>
-<li><code>save_weights(path)</code> / <code>load_weights(path)</code> — persistence</li>
-<li><code>history</code> attribute — training loss curve</li>
-</ul>
+### Training Script
 
-<p>A factory function <code>LSTMAutoencoder(config, use_keras=True/False)</code> selects the backend at instantiation time.</p>
+Orchestrates the training workflow:
 
-<h3>Training Script</h3>
+1. Loads config and generates windowed data from full telemetry
+2. Filters to normal-only windows for training (anomalous windows excluded)
+3. Instantiates the model (Keras or NumPy as configured)
+4. Trains and computes reconstruction-error threshold from the 95th percentile of training-window errors
+5. Persists model weights, config, and threshold to disk
 
-<p>Orchestrates the training workflow:</p>
+### Streamlit Dashboard
 
-<ol>
-<li>Loads config and generates windowed data from full telemetry</li>
-<li>Filters to normal-only windows for training (anomalous windows excluded)</li>
-<li>Instantiates the model (Keras or NumPy as configured)</li>
-<li>Trains and computes reconstruction-error threshold from the 95th percentile of training-window errors</li>
-<li>Persists model weights, config, and threshold to disk</li>
-</ol>
+A four-page professional application with mission-control aesthetic styling (dark theme, custom metrics, color-coded confusion matrix, Plotly charts). The page flow is:
 
-<h3>Streamlit Dashboard</h3>
+**Page 1 — Data Generation**
 
-<p>A four-page professional application with mission-control aesthetic styling (dark theme, custom metrics, color-coded confusion matrix, Plotly charts). The page flow is:</p>
+Sliders and inputs for sample count, anomaly fraction, window size, stride, and random seed. Button to generate telemetry; preview of generated sensor data and line plots per channel. Saves `data/telemetry.csv` and `data/anomaly_labels.csv` into session state.
 
-<h4>Page 1 — Data Generation</h4>
+**Page 2 — Model Training**
 
-<p>Sliders and inputs for sample count, anomaly fraction, window size, stride, and random seed. Button to generate telemetry; preview of generated sensor data and line plots per channel. Saves <code>data/telemetry.csv</code> and <code>data/anomaly_labels.csv</code> into session state.</p>
+Hyperparameter controls: latent dimension, LSTM units, dropout, learning rate, epochs, batch size. Checkbox to select Keras (TensorFlow) or NumPy backend. Train button initiates training with a progress bar; displays loss curve per epoch. Threshold percentile selector (default 95). On completion, stores model, config, and threshold in session state; downloads artifacts.
 
-<h4>Page 2 — Model Training</h4>
+**Page 3 — Anomaly Detection**
 
-<p>Hyperparameter controls: latent dimension, LSTM units, dropout, learning rate, epochs, batch size. Checkbox to select Keras (TensorFlow) or NumPy backend. Train button initiates training with a progress bar; displays loss curve per epoch. Threshold percentile selector (default 95). On completion, stores model, config, and threshold in session state; downloads artifacts.</p>
+Loads the trained model and evaluates on a held-out test portion of telemetry. Computes reconstruction error per window and compares to the learned threshold. Shows summary metrics: precision, recall, F1 score, confusion matrix (TP, FP, TN, FN). Tables of results with window IDs, true/predicted labels, and error values. Downloadable CSV of all scored windows.
 
-<h4>Page 3 — Anomaly Detection</h4>
+**Page 4 — Evaluation**
 
-<p>Loads the trained model and evaluates on a held-out test portion of telemetry. Computes reconstruction error per window and compares to the learned threshold. Shows summary metrics: precision, recall, F1 score, confusion matrix (TP, FP, TN, FN). Tables of results with window IDs, true/predicted labels, and error values. Downloadable CSV of all scored windows.</p>
+Interactive threshold slider to adjust the anomaly percentile dynamically. Real-time update of precision, recall, and F1 at the selected threshold. Confusion matrix visualization. Two chart columns:
 
-<h4>Page 4 — Evaluation</h4>
+- **Left:** Reconstruction error timeline with threshold line and predicted-anomaly markers
+- **Right:** Overlaid histograms of error distribution for normal vs. anomalous windows
 
-<p>Interactive threshold slider to adjust the anomaly percentile dynamically. Real-time update of precision, recall, and F1 at the selected threshold. Confusion matrix visualization. Two chart columns:</p>
+Threshold sensitivity search: scans 50 candidate percentiles and reports the best F1 score, with a data table of all (threshold, precision, recall, F1) combinations.
 
-<ul>
-<li><strong>Left:</strong> Reconstruction error timeline with threshold line and predicted-anomaly markers</li>
-<li><strong>Right:</strong> Overlaid histograms of error distribution for normal vs. anomalous windows</li>
-</ul>
+## Evaluation Metrics Detailed
 
-<p>Threshold sensitivity search: scans 50 candidate percentiles and reports the best F1 score, with a data table of all (threshold, precision, recall, F1) combinations.</p>
+All metrics are computed from the confusion matrix counts:
 
-<h2>Evaluation Metrics Detailed</h2>
+- **True Positives (TP)**: windows flagged as anomaly and truly anomalous
+- **False Positives (FP)**: windows flagged as anomaly but actually normal
+- **False Negatives (FN)**: windows not flagged but actually anomalous
+- **True Negatives (TN)**: windows not flagged and truly normal
 
-<p>All metrics are computed from the confusion matrix counts:</p>
+Derived metrics:
 
-<ul>
-<li><strong>True Positives (TP)</strong>: windows flagged as anomaly and truly anomalous</li>
-<li><strong>False Positives (FP)</strong>: windows flagged as anomaly but actually normal</li>
-<li><strong>False Negatives (FN)</strong>: windows not flagged but actually anomalous</li>
-<li><strong>True Negatives (TN)</strong>: windows not flagged and truly normal</li>
-</ul>
+- **Precision** = TP / (TP + FP) — proportion of flagged windows that are genuine anomalies
+- **Recall** = TP / (TP + FN) — proportion of actual anomalies that were flagged
+- **F1 Score** = 2 · (Precision · Recall) / (Precision + Recall) — harmonic mean, balances the two
+- **Accuracy** = (TP + TN) / total windows (reported contextually)
 
-<p>Derived metrics:</p>
+The dashboard additionally provides:
 
-<ul>
-<li><strong>Precision</strong> = TP / (TP + FP) — proportion of flagged windows that are genuine anomalies</li>
-<li><strong>Recall</strong> = TP / (TP + FN) — proportion of actual anomalies that were flagged</li>
-<li><strong>F1 Score</strong> = 2 · (Precision · Recall) / (Precision + Recall) — harmonic mean, balances the two</li>
-<li><strong>Accuracy</strong> = (TP + TN) / total windows (reported contextually)</li>
-</ul>
+- **Threshold percentile**: the percentage of training-window errors used as the cutoff (e.g., 95th percentile means only the top 5% of reconstruction errors are flagged)
+- **Best-F1 threshold**: the percentile that maximizes F1 across a fine grid (displayed in the Evaluation page)
+- **Per-window reconstruction error**: numeric value available in the results CSV for post-hoc analysis
 
-<p>The dashboard additionally provides:</p>
+## Configuration
 
-<ul>
-<li><strong>Threshold percentile</strong>: the percentage of training-window errors used as the cutoff (e.g., 95th percentile means only the top 5% of reconstruction errors are flagged)</li>
-<li><strong>Best-F1 threshold</strong>: the percentile that maximizes F1 across a fine grid (displayed in the Evaluation page)</li>
-<li><strong>Per-window reconstruction error</strong>: numeric value available in the results CSV for post-hoc analysis</li>
-</ul>
+The YAML config centralizes all modifiable parameters. Key sections:
 
-<h2>Configuration</h2>
-
-<p>The YAML config centralizes all modifiable parameters. Key sections:</p>
-
-<pre><code class="yaml">data:
+```yaml
+data:
   n_samples: 10000
   n_features: 5
   sensors:
@@ -266,11 +142,12 @@ model:
   batch_size: 32
 anomaly:
   anomaly_frac: 0.08
-  threshold_percentile: 95</code></pre>
+  threshold_percentile: 95
+```
 
-<h2>Quick-Start Usage</h2>
+## Quick-Start Usage
 
-<pre><code>bash
+```bash
 # 1. Clone the repository
 git clone <repo-url>
 cd spacecraft-anomaly-detection
@@ -296,106 +173,65 @@ python -m streamlit run streamlit_app.py  # opens browser
 
 # 6. Run anomaly detection → "3. Anomaly Detection" page
 # 7. Review results → "4. Evaluation" page
-</code></pre>
+```
 
-<h2>Project History (Key Development Milestones)</h2>
+## Project History (Key Development Milestones)
 
-<ul>
-<li><strong>Initial framework</strong>: LSTM autoencoder architecture selected for unsupervised reconstruction-based anomaly detection</li>
-<li><strong>Data pipeline</strong>: Synthetic generator with four anomaly types; sliding-window extraction at config‑specified seq_length and stride</li>
-<li><strong>Model dual implementation</strong>: NumPy backprop from scratch for educational transparency; Keras wrapper for production speed</li>
-<li><strong>Training fixes</strong>: Resolved KeyError on <code>anomaly_frac</code>; fixed Pandas <code>loc</code>/<code>iloc</code> mismatch; added dropout/learning‑rate/epochs/batch_size parameters to constructor signatures</li>
-<li><strong>Keras integration</strong>: Stripped <code>learning_rate</code> from <code>model.fit()</code> call; added <code>keras_kwargs</code> stripping of <code>epochs</code>/<code>batch_size</code>; ImportError guard with <code>st.error</code> + <code>st.stop()</code>; branched NumPy/keras training loops to avoid <code>'KerasLSTMAutoencoder' object has no attribute 'rng'</code></li>
-<li><strong>Dashboard redesign</strong>: Mission-control dark theme; custom-styled metrics cards; confusion matrix with color-coded cells; Plotly‑based error timelines and distributions; interactive threshold slider; sensitivity search grid</li>
-<li><strong>Evaluation completeness</strong>: Added best-F1 threshold search; precision/recall/F1 display at operating threshold; downloadable results CSV; confusion matrix in both pages</li>
-</ul>
+- **Initial framework**: LSTM autoencoder architecture selected for unsupervised reconstruction-based anomaly detection
+- **Data pipeline**: Synthetic generator with four anomaly types; sliding-window extraction at config‑specified seq_length and stride
+- **Model dual implementation**: NumPy backprop from scratch for educational transparency; Keras wrapper for production speed
+- **Training fixes**: Resolved KeyError on `anomaly_frac`; fixed Pandas `loc`/`iloc` mismatch; added dropout/learning‑rate/epochs/batch_size parameters to constructor signatures
+- **Keras integration**: Stripped `learning_rate` from `model.fit()` call; added `keras_kwargs` stripping of `epochs`/`batch_size`; ImportError guard with `st.error` + `st.stop()`; branched NumPy/keras training loops to avoid `'KerasLSTMAutoencoder' object has no attribute 'rng'`
+- **Dashboard redesign**: Mission-control dark theme; custom-styled metrics cards; confusion matrix with color-coded cells; Plotly‑based error timelines and distributions; interactive threshold slider; sensitivity search grid
+- **Evaluation completeness**: Added best-F1 threshold search; precision/recall/F1 display at operating threshold; downloadable results CSV; confusion matrix in both pages
 
-<h2>Strengths &amp; Limitations</h2>
+## Strengths & Limitations
 
-<h3>Strengths</h3>
+**Strengths**
 
-<ul>
-<li>End‑to‑end pipeline from data generation through web‑based evaluation</li>
-<li>Two backend options accommodate different computational environments</li>
-<li>Config‑driven so parameters change without code edits</li>
-<li>Professional web interface usable by non‑technical operations personnel</li>
-<li>Transparent metrics: every number traces back to confusion‑matrix counts</li>
-</ul>
+- End‑to‑end pipeline from data generation through web‑based evaluation
+- Two backend options accommodate different computational environments
+- Config‑driven so parameters change without code edits
+- Professional web interface usable by non‑technical operations personnel
+- Transparent metrics: every number traces back to confusion‑matrix counts
 
-<h3>Limitations</h3>
+**Limitations**
 
-<ul>
-<li>Synthetic data only; real NASA telemetry integration requires filling URL stubs in <code>nasa_downloader.py</code></li>
-<li>LSTM autoencoder assumes anomalies manifest as increased reconstruction error; subtle temporal patterns may need additional feature engineering</li>
-<li>Threshold fixed at training time; concept drift in on-orbit operations would require periodic re‑calibration</li>
-<li>NumPy training is considerably slower than Keras; not recommended for large datasets or tight iteration cycles</li>
-</ul>
+- Synthetic data only; real NASA telemetry integration requires filling URL stubs in `nasa_downloader.py`
+- LSTM autoencoder assumes anomalies manifest as increased reconstruction error; subtle temporal patterns may need additional feature engineering
+- Threshold fixed at training time; concept drift in on-orbit operations would require periodic re‑calibration
+- NumPy training is considerably slower than Keras; not recommended for large datasets or tight iteration cycles
 
-<h2>Getting Real Data (Future Step)</h2>
+## Getting Real Data (Future Step)
 
-<p>The <code>data/nasa_downloader.py</code> file contains placeholder URLs for NASA SMAP satellite and Curiosity rover telemetry archives. To use real data:</p>
+The `data/nasa_downloader.py` file contains placeholder URLs for NASA SMAP satellite and Curiosity rover telemetry archives. To use real data:
 
-<ol>
-<li>Visit <a href="https://data.nasa.gov">https://data.nasa.gov</a> and search for "SMAP telemetry" or "Curiosity rover telemetry"</li>
-<li>Locate the current API endpoint or CSV download link</li>
-<li>Replace <code>SMAP_TELEMETRY_URL</code> and <code>CURIOSITY_TELEMETRY_URL</code> in <code>nasa_downloader.py</code> with the actual endpoints</li>
-<li>Run <code>download_smap_telemetry()</code> or <code>download_curiosity_telemetry()</code> to fetch and standardize the data</li>
-<li>The <code>_standardize_columns()</code> helper will rename NASA columns to the canonical names used throughout this project (battery_voltage, motor_temperature, gyro_x, gyro_y, solar_current)</li>
-</ol>
+1. Visit `https://data.nasa.gov` and search for "SMAP telemetry" or "Curiosity rover telemetry"
+2. Locate the current API endpoint or CSV download link
+3. Replace `SMAP_TELEMETRY_URL` and `CURIOSITY_TELEMETRY_URL` in `nasa_downloader.py` with the actual endpoints
+4. Run `download_smap_telemetry()` or `download_curiosity_telemetry()` to fetch and standardize the data
+5. The `_standardize_columns()` helper will rename NASA columns to the canonical names used throughout this project (battery_voltage, motor_temperature, gyro_x, gyro_y, solar_current)
 
-<h2>Contact &amp; Contribution</h2>
+## Contact & Contribution
 
-<p>This project was developed as a complete implementation exercise covering data engineering, model development, and production‑grade web deployment. Contributions—such as real-data integration, additional anomaly types, or alert-system extensions—are welcome via pull request.</p>
+This project was developed as a complete implementation exercise covering data engineering, model development, and production‑grade web deployment. Contributions—such as real-data integration, additional anomaly types, or alert-system extensions—are welcome via pull request.
 
-<p>This project demonstrates proficiency in deep learning for time‑series analysis, Python package modularity, Streamlit web‑application development, and end‑to‑end project delivery from concept to deployed interface.</p>
+This project demonstrates proficiency in deep learning for time‑series analysis, Python package modularity, Streamlit web‑application development, and end‑to‑end project delivery from concept to deployed interface.
 
-<h2>Git Commands (Quick Reference)</h2>
+---
 
-<pre><code>bash
+## Git Commands (Quick Reference)
+
+```bash
+# Initialize and push to GitHub
 git init
 git add .
 git commit -m "initial: Spacecraft Anomaly Detection project"
 git remote add origin https://github.com/your-username/spacecraft-anomaly-detection.git
 git branch -M main
 git push -u origin main
-</code></pre>
+```
 
-<hr>
+---
 
-<p>Built with ❤️ for spacecraft health monitoring — demonstrating proficiency in deep learning, time‑series analysis, and production‑ready Python deployment.</p>
-  </div>
-
-  <div class="copy-toast" id="copyToast">Copied to clipboard!</div>
-
-  <script>
-    function copyToClipboard() {
-      const text = document.getElementById('readmeContent').innerText;
-      navigator.clipboard.writeText(text).then(() => {
-        showToast();
-      });
-    }
-
-    function showToast() {
-      const toast = document.getElementById('copyToast');
-      toast.style.display = 'block';
-      setTimeout(() => {
-        toast.style.display = 'none';
-      }, 2000);
-    }
-
-    // Copy button state management
-    const copyBtn = document.getElementById('copyBtn');
-    const originalText = copyBtn.textContent;
-
-    // Highlight on copy
-    copyBtn.addEventListener('click', function() {
-      this.textContent = 'Copied!';
-      this.classList.add('copied');
-      setTimeout(() => {
-        this.textContent = originalText;
-        this.classList.remove('copied');
-      }, 2000);
-    });
-  </script>
-</body>
-</html>
+Built with ❤️ for spacecraft health monitoring — demonstrating proficiency in deep learning, time‑series analysis, and production‑ready Python deployment.
