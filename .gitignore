@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual Environments
+venv/
+env/
+ENV/
+
+# Streamlit and Plotly cache
+.streamlit/
+# Plotly js cache
+
+# Model and data artifacts
+models/
+data/telemetry.csv
+data/anomaly_labels.csv
+configs/config.yaml
+
+# Streamlit session state and artifacts
+.outputs/
+*.npz
+*.h5
+*.weights.h5
+
+# Jupyter notebooks
+.ipynb_checkpoints/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Temporary and generated files
+*.tmp
+*.bak
+
+# Project-specific generated outputs
+outputs/
