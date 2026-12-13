@@ -221,6 +221,8 @@ class NumPyLSTMAutoencoder:
                                   activation="linear")
 
         self.history = {"loss": []}
+        self._adam = None
+        self._steps = 0
 
     def forward(self, x):
         latent, c_final, enc_caches = self.encoder.forward(x)
@@ -243,6 +245,23 @@ class NumPyLSTMAutoencoder:
             "hidden_seq": hidden_seq, "dec_caches": dec_caches,
         }
         return outputs, cache
+
+    def _apply_gradients(self, batch_len, lr, beta1=0.9, beta2=0.999, eps=1e-8):
+        """One Adam update from the gradients summed over a batch."""
+        parts = [self.encoder.cell, self.latent_to_h, self.latent_to_c,
+                 self.decoder.cell, self.output_dense]
+        params = [(c, name) for c in parts for name in ("W", "b")]
+        if self._adam is None:
+            self._adam = [[np.zeros_like(getattr(c, n)), np.zeros_like(getattr(c, n))]
+                          for c, n in params]
+        self._steps += 1
+        for (comp, name), moments in zip(params, self._adam):
+            grad = getattr(comp, "d" + name) / batch_len
+            moments[0] = beta1 * moments[0] + (1 - beta1) * grad
+            moments[1] = beta2 * moments[1] + (1 - beta2) * grad ** 2
+            mean = moments[0] / (1 - beta1 ** self._steps)
+            var = moments[1] / (1 - beta2 ** self._steps)
+            setattr(comp, name, getattr(comp, name) - lr * mean / (np.sqrt(var) + eps))
 
     def reconstruction_error(self, X):
         n = X.shape[0]
@@ -307,10 +326,7 @@ class NumPyLSTMAutoencoder:
                 batch_loss /= len(batch_idx)
                 epoch_loss += batch_loss * len(batch_idx)
 
-                for comp in [self.encoder.cell, self.latent_to_h, self.latent_to_c,
-                             self.decoder.cell, self.output_dense]:
-                    comp.W -= lr * comp.dW / len(batch_idx)
-                    comp.b -= lr * comp.db / len(batch_idx)
+                self._apply_gradients(len(batch_idx), lr)
 
             epoch_loss /= n
             self.history["loss"].append(epoch_loss)

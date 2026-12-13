@@ -43,7 +43,7 @@ Key parameters controllable via `configs/config.yaml`:
 
 Two complementary implementations:
 
-**NumPy version**: Pure Python/Numpy backpropagation-through-time. Includes custom `LSTMCell`, `LSTMRecurrent`, and `Dense` classes with gradient updates manually applied. Accepts `epochs`, `batch_size`, and `learning_rate` in the constructor. Useful for environments where TensorFlow is unavailable or for educational study of the learning dynamics.
+**NumPy version**: Pure Python/Numpy backpropagation-through-time. Includes custom `LSTMCell`, `LSTMRecurrent`, and `Dense` classes with Adam updates written in NumPy. Accepts `epochs`, `batch_size`, and `learning_rate` in the constructor. Useful for environments where TensorFlow is unavailable or for educational study of the learning dynamics.
 
 **TensorFlow/Keras version**: Wrapper around `tf.keras.layers.LSTM` and `tf.keras.Model`. Compiles with mean-squared-error loss and the Adam optimizer. Training uses `model.fit()`. The constructor does **not** accept `epochs` or `batch_size`; those are passed to `fit()`. Requires `tensorflow` to be installed.
 
@@ -190,7 +190,7 @@ python -m streamlit run streamlit_app.py  # opens browser
 
 **Limitations**
 
-- With the default settings (NumPy backend), the model caught 90 of 127 faulty test windows with 103 false alarms. A simple baseline (mean squared scaled reading per window) caught 89 with 101, so the LSTM does not yet add measurable value. All 27 dropout windows were missed.
+- With the default settings (NumPy backend), the model caught 101 of 127 faulty test windows with 104 false alarms. A simple baseline (mean squared scaled reading per window) caught 89 with 101. Only 1 of 27 dropout windows was caught.
 - Synthetic data only; real NASA telemetry integration requires filling URL stubs in `nasa_downloader.py`
 - LSTM autoencoder assumes anomalies manifest as increased reconstruction error; subtle temporal patterns may need additional feature engineering
 - Threshold fixed at training time; concept drift in on-orbit operations would require periodic re‑calibration

@@ -252,10 +252,7 @@ elif page == "2. Train":
                         recon, cache = model.forward(X[i])
                         total += np.mean((X[i] - recon) ** 2)
                         model._accumulate_gradients(X[i], X[i], recon, cache)
-                    for part in (model.encoder.cell, model.latent_to_h, model.latent_to_c,
-                                 model.decoder.cell, model.output_dense):
-                        part.W -= mc.learning_rate * part.dW / len(idx)
-                        part.b -= mc.learning_rate * part.db / len(idx)
+                    model._apply_gradients(len(idx), mc.learning_rate)
                 model.history["loss"].append(total / len(X))
                 bar.progress((epoch + 1) / mc.epochs, text=f"Round {epoch + 1} of {mc.epochs}")
             loss = list(model.history["loss"])
