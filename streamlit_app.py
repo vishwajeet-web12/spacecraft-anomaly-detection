@@ -19,7 +19,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data.telemetry_generator import generate_telemetry, load_config
+from data.telemetry_generator import generate_telemetry, load_config, scale_sensors
 from models.lstm_autoencoder import LSTMAutoencoder, ModelConfig
 
 CONFIG_PATH = "configs/config.yaml"
@@ -214,7 +214,12 @@ elif page == "2. Train":
         length, stride = state.windows_cfg["seq_length"], state.windows_cfg["stride"]
         train_end = int(len(state.df) * config["data"]["train_frac"])
         # Only the training period: the later test period stays unseen.
-        X = make_windows(state.df[features].values[:train_end], length, stride)
+        try:
+            data = scale_sensors(state.df, state.labels, features, train_end)
+        except ValueError:
+            need(False, "No fault-free training readings. Lower the share of faults.",
+                 "1. Create data")
+        X = make_windows(data[:train_end], length, stride)
         label_map = state.labels.set_index("window_id")["label"].to_dict()
         X = X[[i for i in range(len(X)) if label_map.get(i, 0) == 0]]
         need(len(X) > 0, "No fault-free training windows. Lower the share of faults.",
@@ -285,7 +290,8 @@ elif page == "3. Detect":
         length, stride = state.windows_cfg["seq_length"], state.windows_cfg["stride"]
         train_end = int(len(state.df) * config["data"]["train_frac"])
         first = -(-train_end // stride)  # first whole window inside the test period
-        X = make_windows(state.df[features].values[first * stride :], length, stride)
+        data = scale_sensors(state.df, state.labels, features, train_end)
+        X = make_windows(data[first * stride :], length, stride)
         labels = state.labels.iloc[first : first + len(X)].reset_index(drop=True)
         need(len(labels) > 0, "The test period is shorter than one window.", "1. Create data")
         with st.spinner("Checking windows..."):

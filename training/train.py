@@ -15,6 +15,7 @@ import pandas as pd
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from data.telemetry_generator import scale_sensors
 from models.lstm_autoencoder import LSTMAutoencoder, ModelConfig
 
 
@@ -52,9 +53,12 @@ def main():
     df = pd.read_csv(args.data)
     labels_df = pd.read_csv(args.labels)
 
-    n = len(df)
+    train_end = int(len(df) * data_cfg["train_frac"])
+    scaled = df.copy()
+    scaled[feature_cols] = scale_sensors(df, labels_df, feature_cols, train_end)
 
-    X_all = make_windows(df, feature_cols, win_cfg["seq_length"], win_cfg["stride"])
+    # Only the training period: the later test period stays unseen.
+    X_all = make_windows(scaled.iloc[:train_end], feature_cols, win_cfg["seq_length"], win_cfg["stride"])
     n_windows = len(X_all)
     print(f"Total windows: {n_windows}")
 

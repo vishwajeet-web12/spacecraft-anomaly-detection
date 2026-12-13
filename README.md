@@ -25,6 +25,8 @@ Creates synthetic telemetry datasets with four injected anomaly types:
 - **Dropout**: Complete loss of one sensor channel for a subset of steps
 - **Noise burst**: Added Gaussian white noise exceeding normal variance
 
+Sensors are scaled using fault-free training readings before they reach the model.
+
 The generator produces two CSV files:
 
 - `telemetry.csv` — raw time-series data with timestamps and five sensor channels
@@ -188,6 +190,7 @@ python -m streamlit run streamlit_app.py  # opens browser
 
 **Limitations**
 
+- With the default settings (NumPy backend), the model caught 90 of 127 faulty test windows with 103 false alarms. A simple baseline (mean squared scaled reading per window) caught 89 with 101, so the LSTM does not yet add measurable value. All 27 dropout windows were missed.
 - Synthetic data only; real NASA telemetry integration requires filling URL stubs in `nasa_downloader.py`
 - LSTM autoencoder assumes anomalies manifest as increased reconstruction error; subtle temporal patterns may need additional feature engineering
 - Threshold fixed at training time; concept drift in on-orbit operations would require periodic re‑calibration

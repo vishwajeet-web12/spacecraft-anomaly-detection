@@ -97,13 +97,11 @@ def generate_telemetry(config: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     frames: Dict[str, np.ndarray] = {}
     for spec in sensor_specs:
         daily_amp = rng.uniform(0.5 * spec.normal_std, 2.0 * spec.normal_std)
-        trend = rng.uniform(-0.0002, 0.0002)
         frames[spec.name] = generate_normal_segment(
             n_samples,
             spec.normal_mean,
             spec.normal_std,
             daily_amplitude=daily_amp,
-            trend=trend,
             rng=rng,
         )
 
@@ -173,6 +171,21 @@ def generate_telemetry(config: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     labels_df = pd.DataFrame(label_records)
 
     return df, labels_df
+
+
+def scale_sensors(
+    df: pd.DataFrame, labels: pd.DataFrame, feature_cols: list, train_end: int
+) -> np.ndarray:
+    """Put every sensor on the same scale, learned from fault-free training readings."""
+    fit_rows = np.arange(len(df)) < train_end
+    for w in labels[labels["label"] == 1].itertuples():
+        fit_rows[w.start_index : w.end_index] = False
+    if not fit_rows.any():
+        raise ValueError("No fault-free training readings to learn the scale from.")
+    data = df[feature_cols].to_numpy(dtype=float)
+    mean = data[fit_rows].mean(axis=0)
+    std = data[fit_rows].std(axis=0)
+    return (data - mean) / np.where(std > 0, std, 1.0)
 
 
 def main() -> None:
