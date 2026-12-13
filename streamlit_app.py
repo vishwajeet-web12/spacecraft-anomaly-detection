@@ -19,7 +19,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data.telemetry_generator import generate_telemetry, load_config, scale_sensors
+from data.telemetry_generator import generate_telemetry, has_stuck_sensor, load_config, scale_sensors
 from models.lstm_autoencoder import LSTMAutoencoder, ModelConfig
 
 CONFIG_PATH = "configs/config.yaml"
@@ -133,7 +133,8 @@ if page == "Overview":
     for col, (head, body) in zip(st.columns(3), (
         ("Learn normal", "The model studies only fault-free stretches of data."),
         ("Measure surprise", "It tries to redraw each new stretch. A poor redraw is suspicious."),
-        ("Raise the alarm", "Stretches that are too surprising get flagged for a person to check."),
+        ("Raise the alarm", "Surprising stretches, and sensors stuck on one value, are flagged "
+                            "for a person to check."),
     )):
         with col.container(border=True):
             st.subheader(head)
@@ -293,13 +294,15 @@ elif page == "3. Detect":
         need(len(labels) > 0, "The test period is shorter than one window.", "1. Create data")
         with st.spinner("Checking windows..."):
             errors = state.model.reconstruction_error(X[: len(labels)])
+            stuck = has_stuck_sensor(X[: len(labels)])
         state.results = labels[["window_id", "start_index", "end_index", "anomaly_type"]].assign(
-            true_label=labels["label"], reconstruction_error=errors)
+            true_label=labels["label"], reconstruction_error=errors, stuck_sensor=stuck)
 
     if state.results is not None:
         level = threshold_at(state.threshold_pct)
         r = state.results.assign(
-            predicted_label=(state.results["reconstruction_error"] > level).astype(int))
+            predicted_label=((state.results["reconstruction_error"] > level)
+                             | state.results["stuck_sensor"]).astype(int))
         show_outcomes(scores(r["true_label"].values, r["predicted_label"].values))
         flagged = r[r["predicted_label"] == 1]
         fig = go.Figure(go.Scatter(x=r["start_index"], y=r["reconstruction_error"],
@@ -319,11 +322,12 @@ elif page == "4. Evaluate":
     need(state.results is not None, "Run detection first.", "3. Detect")
     errors = state.results["reconstruction_error"].values
     truth = state.results["true_label"].values
+    stuck = state.results["stuck_sensor"].values
 
     pct = st.slider("Try a different strictness", 50, 99, int(state.threshold_pct),
                     help="A what-if view. It does not change the saved alarm level.")
     level = threshold_at(pct)
-    pred = (errors > level).astype(int)
+    pred = ((errors > level) | stuck).astype(int)
     m = scores(truth, pred)
     show_outcomes(m)
     st.caption(f"F1 score {m['f1']:.3f} · alarm level {level:.4f} · "
@@ -346,6 +350,7 @@ elif page == "4. Evaluate":
                                    opacity=0.65, histnorm="probability density"))
     fig.update_layout(barmode="overlay")
     fig.add_vline(x=level, line=dict(color=RED, dash="dash"), annotation_text="Alarm level")
+    st.caption("Stuck sensors raise an alarm through a separate rule, whatever their score.")
     st.plotly_chart(style(fig, "Surprise score", "Density"))
 
     with st.expander("Compare every strictness level"):
@@ -353,7 +358,7 @@ elif page == "4. Evaluate":
                    "real-world performance.")
         rows = []
         for p in range(50, 100):
-            s = scores(truth, (errors > threshold_at(p)).astype(int))
+            s = scores(truth, ((errors > threshold_at(p)) | stuck).astype(int))
             rows.append({"Strictness": p, "Precision": round(s["precision"], 3),
                          "Recall": round(s["recall"], 3), "F1": round(s["f1"], 3)})
         st.dataframe(pd.DataFrame(rows), hide_index=True)

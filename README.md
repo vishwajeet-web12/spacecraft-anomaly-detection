@@ -77,7 +77,7 @@ A dark-themed app (`streamlit_app.py`, theme in `.streamlit/config.toml`) with f
 - **3. Detect**: score the later, unseen period and download the results
 - **4. Evaluate**: try other strictness levels, see faults caught by type and compare error distributions
 
-The alarm level always comes from normal training errors.
+The alarm level always comes from normal training errors. A separate rule also flags any sensor that repeats exactly the same value five or more times in a row.
 
 ## Evaluation Metrics Detailed
 
@@ -190,7 +190,7 @@ python -m streamlit run streamlit_app.py  # opens browser
 
 **Limitations**
 
-- With the default settings (NumPy backend), the model caught 101 of 127 faulty test windows with 104 false alarms. A simple baseline (mean squared scaled reading per window) caught 89 with 101. Only 1 of 27 dropout windows was caught.
+- On 127 faulty test windows (NumPy backend, default settings), the LSTM plus the stuck-sensor rule caught 127 with 104 false alarms; the LSTM alone caught 101. A simple baseline (mean squared scaled reading per window) plus the same rule caught 116 with 101. The rule matches how the simulator creates dropouts, so real telemetry may behave differently.
 - Synthetic data only; real NASA telemetry integration requires filling URL stubs in `nasa_downloader.py`
 - LSTM autoencoder assumes anomalies manifest as increased reconstruction error; subtle temporal patterns may need additional feature engineering
 - Threshold fixed at training time; concept drift in on-orbit operations would require periodic re‑calibration

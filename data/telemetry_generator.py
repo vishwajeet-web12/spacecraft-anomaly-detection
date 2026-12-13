@@ -188,6 +188,18 @@ def scale_sensors(
     return (data - mean) / np.where(std > 0, std, 1.0)
 
 
+def has_stuck_sensor(windows: np.ndarray, min_run: int = 5) -> np.ndarray:
+    """Flag windows where any sensor repeats one exact value `min_run` times in a row.
+
+    `windows` has shape (windows, readings, sensors).
+    """
+    same = np.diff(windows, axis=1) == 0
+    if same.shape[1] < min_run - 1:
+        return np.zeros(len(windows), dtype=bool)
+    runs = np.lib.stride_tricks.sliding_window_view(same, min_run - 1, axis=1)
+    return runs.all(axis=-1).any(axis=(1, 2))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Generate synthetic spacecraft telemetry with anomalies."

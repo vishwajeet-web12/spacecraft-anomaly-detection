@@ -14,7 +14,7 @@ import pandas as pd
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from data.telemetry_generator import scale_sensors
+from data.telemetry_generator import has_stuck_sensor, scale_sensors
 from models.lstm_autoencoder import LSTMAutoencoder, ModelConfig
 
 
@@ -86,7 +86,8 @@ def main():
     print(f"Using threshold: {threshold:.6f}")
 
     errors = model.reconstruction_error(X_test)
-    predictions = (errors > threshold).astype(int)
+    stuck = has_stuck_sensor(X_test)
+    predictions = ((errors > threshold) | stuck).astype(int)
 
     n_test_windows = len(predictions)
     label_subset = labels_df.iloc[test_start_window:test_start_window + n_test_windows].reset_index(drop=True)
@@ -98,6 +99,7 @@ def main():
         "true_label": label_subset["label"],
         "anomaly_type": label_subset["anomaly_type"],
         "reconstruction_error": errors,
+        "stuck_sensor": stuck,
         "predicted_label": predictions,
     })
 
