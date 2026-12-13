@@ -12,7 +12,8 @@ env/
 ENV/
 
 # Streamlit and Plotly cache
-.streamlit/
+.streamlit/*
+!.streamlit/config.toml
 # Plotly js cache
 
 # Model and data artifacts
