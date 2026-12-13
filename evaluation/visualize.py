@@ -41,6 +41,7 @@ def main():
     anomaly_idx = np.where(y_pred == 1)[0]
     plt.scatter(anomaly_idx, errors[anomaly_idx], color="orange", s=15,
                 label="Predicted anomaly", zorder=5)
+    plt.yscale("log")
     plt.xlabel("Window index")
     plt.ylabel("Reconstruction error (MSE)")
     plt.title("Spacecraft Anomaly Detection — Reconstruction Errors")
@@ -53,11 +54,13 @@ def main():
     normal_errors = errors[y_true == 0]
     anomalous_errors = errors[y_true == 1]
     plt.figure(figsize=(8, 5))
-    plt.hist(normal_errors, bins=40, alpha=0.6, label="Normal", color="steelblue", density=True)
-    plt.hist(anomalous_errors, bins=40, alpha=0.6, label="Anomalous", color="darkorange", density=True)
+    bins = np.logspace(np.log10(errors.min()), np.log10(errors.max()), 41)
+    plt.hist(normal_errors, bins=bins, alpha=0.6, label="Normal", color="steelblue", weights=np.full(len(normal_errors), 100 / max(len(normal_errors), 1)))
+    plt.hist(anomalous_errors, bins=bins, alpha=0.6, label="Anomalous", color="darkorange", weights=np.full(len(anomalous_errors), 100 / max(len(anomalous_errors), 1)))
     plt.axvline(threshold, color="red", linestyle="--", label="Threshold")
     plt.xlabel("Reconstruction error (MSE)")
-    plt.ylabel("Density")
+    plt.xscale("log")
+    plt.ylabel("Share of group (%)")
     plt.title("Error Distribution: Normal vs Anomalous Windows")
     plt.legend()
     plt.tight_layout()
