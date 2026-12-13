@@ -111,16 +111,21 @@ def generate_telemetry(config: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     df.insert(0, "timestamp", timestamps)
 
     n_windows = (n_samples - seq_length) // stride + 1
+    starts = np.arange(n_windows) * stride
+    ends = starts + seq_length
+
+    # Which readings are faulty, and what kind of fault each one is.
+    reading_type = np.full(n_samples, "", dtype=object)
+    faulty = np.zeros(n_samples, dtype=bool)
     window_labels = np.zeros(n_windows, dtype=int)
-    anomaly_type_labels: List[str | None] = [None] * n_windows
 
-    n_anomaly_windows = int(n_windows * anomaly_cfg["anomaly_frac"])
-    anomaly_window_idxs = rng.choice(
-        n_windows, size=n_anomaly_windows, replace=False
-    )
+    # Add non-overlapping faults until the target share of windows touches one.
+    target = int(n_windows * anomaly_cfg["anomaly_frac"])
+    slots = rng.permutation(n_samples // seq_length) * seq_length
 
-    for w_idx in anomaly_window_idxs:
-        start = w_idx * stride
+    for start in slots:
+        if window_labels.sum() >= target:
+            break
         end = start + seq_length
         anomaly_type = rng.choice(anomaly_cfg["anomaly_types"])
         severity = rng.uniform(1.5, 3.5)
@@ -139,8 +144,18 @@ def generate_telemetry(config: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
         col_idx = df.columns.get_loc(sensor_name)
         df.iloc[start:end, col_idx] = modified[start:end]
 
-        window_labels[w_idx] = 1
-        anomaly_type_labels[w_idx] = anomaly_type
+        faulty[start:end] = True
+        reading_type[start:end] = anomaly_type
+        # A window is anomalous if it contains any faulty reading.
+        window_labels[(starts < end) & (ends > start)] = 1
+
+    anomaly_type_labels: List[str | None] = [None] * n_windows
+    for w_idx in np.flatnonzero(window_labels):
+        span = slice(starts[w_idx], ends[w_idx])
+        kinds, counts = np.unique(
+            reading_type[span][faulty[span]].astype(str), return_counts=True
+        )
+        anomaly_type_labels[w_idx] = str(kinds[counts.argmax()])
 
     label_records = []
     for w_idx in range(n_windows):

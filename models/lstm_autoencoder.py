@@ -266,6 +266,8 @@ class NumPyLSTMAutoencoder:
         dhidden_seq = np.zeros_like(cache["hidden_seq"])
         for t in range(seq_len):
             dout = 2.0 * (recon[t] - target[t]) / (seq_len * n_features)
+            # The layer only remembers its last input, so restore step t's.
+            self.output_dense.cache = cache["hidden_seq"][t : t + 1]
             dx_t = self.output_dense.backward(dout)
             dhidden_seq[t] = dx_t
 
