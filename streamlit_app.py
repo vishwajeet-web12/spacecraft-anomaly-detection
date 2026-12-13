@@ -28,9 +28,21 @@ BLUE, AMBER, RED = "#60a5fa", "#f59e0b", "#ef4444"
 # Fill these in with your own words. Empty entries are hidden.
 ABOUT = {
     "name": "Vishwajeet",
-    "why": "",        # Why did you pick this problem?
-    "hardest": "",    # What broke, and how did you fix it?
-    "next": "",       # What would you change with more time?
+    "why": (
+        "Spacecraft send far more readings than anyone can watch by hand, and examples of "
+        "real failures are rare. I wanted to see how far a model could get by learning only "
+        "what normal looks like."
+    ),
+    "hardest": (
+        "Getting the model to learn at all. At first its training error barely moved and it "
+        "did no better than a very simple check. Fixing the simulated data and the training "
+        "method helped, but it still missed sensors stuck on one value, so I added a plain "
+        "rule for those."
+    ),
+    "next": (
+        "Test on real spacecraft telemetry, reduce the false alarms, and repeat the "
+        "comparison over several simulated datasets instead of relying on one."
+    ),
     "github": "",     # Full https:// link
     "linkedin": "",   # Full https:// link
 }
