@@ -25,6 +25,8 @@ Creates synthetic telemetry datasets with four injected anomaly types:
 - **Dropout**: Complete loss of one sensor channel for a subset of steps
 - **Noise burst**: Added Gaussian white noise exceeding normal variance
 
+Sensors are scaled using fault-free training readings before they reach the model.
+
 The generator produces two CSV files:
 
 - `telemetry.csv` — raw time-series data with timestamps and five sensor channels
@@ -41,7 +43,7 @@ Key parameters controllable via `configs/config.yaml`:
 
 Two complementary implementations:
 
-**NumPy version**: Pure Python/Numpy backpropagation-through-time. Includes custom `LSTMCell`, `LSTMRecurrent`, and `Dense` classes with gradient updates manually applied. Accepts `epochs`, `batch_size`, and `learning_rate` in the constructor. Useful for environments where TensorFlow is unavailable or for educational study of the learning dynamics.
+**NumPy version**: Pure Python/Numpy backpropagation-through-time. Includes custom `LSTMCell`, `LSTMRecurrent`, and `Dense` classes with Adam updates written in NumPy. Accepts `epochs`, `batch_size`, and `learning_rate` in the constructor. Useful for environments where TensorFlow is unavailable or for educational study of the learning dynamics.
 
 **TensorFlow/Keras version**: Wrapper around `tf.keras.layers.LSTM` and `tf.keras.Model`. Compiles with mean-squared-error loss and the Adam optimizer. Training uses `model.fit()`. The constructor does **not** accept `epochs` or `batch_size`; those are passed to `fit()`. Requires `tensorflow` to be installed.
 
@@ -67,28 +69,15 @@ Orchestrates the training workflow:
 
 ### Streamlit Dashboard
 
-A four-page professional application with mission-control aesthetic styling (dark theme, custom metrics, color-coded confusion matrix, Plotly charts). The page flow is:
+A dark-themed app (`streamlit_app.py`, theme in `.streamlit/config.toml`) with five pages:
 
-**Page 1 — Data Generation**
+- **Overview**: the problem and the method in plain words
+- **1. Create data**: simulate telemetry and view each sensor
+- **2. Train**: train on fault-free windows from the training period only
+- **3. Detect**: score the later, unseen period and download the results
+- **4. Evaluate**: try other strictness levels, see faults caught by type and compare error distributions
 
-Sliders and inputs for sample count, anomaly fraction, window size, stride, and random seed. Button to generate telemetry; preview of generated sensor data and line plots per channel. Saves `data/telemetry.csv` and `data/anomaly_labels.csv` into session state.
-
-**Page 2 — Model Training**
-
-Hyperparameter controls: latent dimension, LSTM units, dropout, learning rate, epochs, batch size. Checkbox to select Keras (TensorFlow) or NumPy backend. Train button initiates training with a progress bar; displays loss curve per epoch. Threshold percentile selector (default 95). On completion, stores model, config, and threshold in session state; downloads artifacts.
-
-**Page 3 — Anomaly Detection**
-
-Loads the trained model and evaluates on a held-out test portion of telemetry. Computes reconstruction error per window and compares to the learned threshold. Shows summary metrics: precision, recall, F1 score, confusion matrix (TP, FP, TN, FN). Tables of results with window IDs, true/predicted labels, and error values. Downloadable CSV of all scored windows.
-
-**Page 4 — Evaluation**
-
-Interactive threshold slider to adjust the anomaly percentile dynamically. Real-time update of precision, recall, and F1 at the selected threshold. Confusion matrix visualization. Two chart columns:
-
-- **Left:** Reconstruction error timeline with threshold line and predicted-anomaly markers
-- **Right:** Overlaid histograms of error distribution for normal vs. anomalous windows
-
-Threshold sensitivity search: scans 50 candidate percentiles and reports the best F1 score, with a data table of all (threshold, precision, recall, F1) combinations.
+The alarm level always comes from normal training errors. A separate rule also flags any sensor that repeats exactly the same value five or more times in a row.
 
 ## Evaluation Metrics Detailed
 
@@ -109,7 +98,7 @@ Derived metrics:
 The dashboard additionally provides:
 
 - **Threshold percentile**: the percentage of training-window errors used as the cutoff (e.g., 95th percentile means only the top 5% of reconstruction errors are flagged)
-- **Best-F1 threshold**: the percentile that maximizes F1 across a fine grid (displayed in the Evaluation page)
+- **Strictness comparison**: precision, recall and F1 at each percentile (on the Evaluate page)
 - **Per-window reconstruction error**: numeric value available in the results CSV for post-hoc analysis
 
 ## Configuration
@@ -172,11 +161,11 @@ pip install tensorflow
 python -m streamlit run streamlit_app.py  # opens browser
 # Or: python data/telemetry_generator.py --config configs/config.yaml
 
-# 5. Train model via Streamlit → "2. Model Training" page
+# 5. Train model via Streamlit → "2. Train" page
 # Or: python training/train.py
 
-# 6. Run anomaly detection → "3. Anomaly Detection" page
-# 7. Review results → "4. Evaluation" page
+# 6. Run anomaly detection → "3. Detect" page
+# 7. Review results → "4. Evaluate" page
 ```
 
 ## Project History (Key Development Milestones)
@@ -201,6 +190,7 @@ python -m streamlit run streamlit_app.py  # opens browser
 
 **Limitations**
 
+- On 127 faulty test windows (NumPy backend, default settings), the LSTM plus the stuck-sensor rule caught 127 with 104 false alarms; the LSTM alone caught 101. A simple baseline (mean squared scaled reading per window) plus the same rule caught 116 with 101. The rule matches how the simulator creates dropouts, so real telemetry may behave differently.
 - Synthetic data only; real NASA telemetry integration requires filling URL stubs in `nasa_downloader.py`
 - LSTM autoencoder assumes anomalies manifest as increased reconstruction error; subtle temporal patterns may need additional feature engineering
 - Threshold fixed at training time; concept drift in on-orbit operations would require periodic re‑calibration

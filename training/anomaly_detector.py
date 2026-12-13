@@ -14,6 +14,7 @@ import pandas as pd
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from data.telemetry_generator import has_stuck_sensor, scale_sensors
 from models.lstm_autoencoder import LSTMAutoencoder, ModelConfig
 
 
@@ -62,7 +63,11 @@ def main():
 
     n = len(df)
     train_end = int(n * data_cfg["train_frac"])
-    test_df = df.iloc[train_end:]
+    scaled = df.copy()
+    scaled[feature_cols] = scale_sensors(df, labels_df, feature_cols, train_end)
+    # Start on the first whole window inside the test period, to match the labels.
+    test_start_window = -(-train_end // win_cfg["stride"])
+    test_df = scaled.iloc[test_start_window * win_cfg["stride"]:]
 
     X_test = make_windows(test_df, feature_cols,
                           win_cfg["seq_length"], win_cfg["stride"])
@@ -81,9 +86,9 @@ def main():
     print(f"Using threshold: {threshold:.6f}")
 
     errors = model.reconstruction_error(X_test)
-    predictions = (errors > threshold).astype(int)
+    stuck = has_stuck_sensor(X_test)
+    predictions = ((errors > threshold) | stuck).astype(int)
 
-    test_start_window = (train_end // win_cfg["stride"])
     n_test_windows = len(predictions)
     label_subset = labels_df.iloc[test_start_window:test_start_window + n_test_windows].reset_index(drop=True)
 
@@ -94,6 +99,7 @@ def main():
         "true_label": label_subset["label"],
         "anomaly_type": label_subset["anomaly_type"],
         "reconstruction_error": errors,
+        "stuck_sensor": stuck,
         "predicted_label": predictions,
     })
 

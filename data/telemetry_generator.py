@@ -97,13 +97,11 @@ def generate_telemetry(config: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     frames: Dict[str, np.ndarray] = {}
     for spec in sensor_specs:
         daily_amp = rng.uniform(0.5 * spec.normal_std, 2.0 * spec.normal_std)
-        trend = rng.uniform(-0.0002, 0.0002)
         frames[spec.name] = generate_normal_segment(
             n_samples,
             spec.normal_mean,
             spec.normal_std,
             daily_amplitude=daily_amp,
-            trend=trend,
             rng=rng,
         )
 
@@ -111,16 +109,21 @@ def generate_telemetry(config: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     df.insert(0, "timestamp", timestamps)
 
     n_windows = (n_samples - seq_length) // stride + 1
+    starts = np.arange(n_windows) * stride
+    ends = starts + seq_length
+
+    # Which readings are faulty, and what kind of fault each one is.
+    reading_type = np.full(n_samples, "", dtype=object)
+    faulty = np.zeros(n_samples, dtype=bool)
     window_labels = np.zeros(n_windows, dtype=int)
-    anomaly_type_labels: List[str | None] = [None] * n_windows
 
-    n_anomaly_windows = int(n_windows * anomaly_cfg["anomaly_frac"])
-    anomaly_window_idxs = rng.choice(
-        n_windows, size=n_anomaly_windows, replace=False
-    )
+    # Add non-overlapping faults until the target share of windows touches one.
+    target = int(n_windows * anomaly_cfg["anomaly_frac"])
+    slots = rng.permutation(n_samples // seq_length) * seq_length
 
-    for w_idx in anomaly_window_idxs:
-        start = w_idx * stride
+    for start in slots:
+        if window_labels.sum() >= target:
+            break
         end = start + seq_length
         anomaly_type = rng.choice(anomaly_cfg["anomaly_types"])
         severity = rng.uniform(1.5, 3.5)
@@ -139,8 +142,18 @@ def generate_telemetry(config: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
         col_idx = df.columns.get_loc(sensor_name)
         df.iloc[start:end, col_idx] = modified[start:end]
 
-        window_labels[w_idx] = 1
-        anomaly_type_labels[w_idx] = anomaly_type
+        faulty[start:end] = True
+        reading_type[start:end] = anomaly_type
+        # A window is anomalous if it contains any faulty reading.
+        window_labels[(starts < end) & (ends > start)] = 1
+
+    anomaly_type_labels: List[str | None] = [None] * n_windows
+    for w_idx in np.flatnonzero(window_labels):
+        span = slice(starts[w_idx], ends[w_idx])
+        kinds, counts = np.unique(
+            reading_type[span][faulty[span]].astype(str), return_counts=True
+        )
+        anomaly_type_labels[w_idx] = str(kinds[counts.argmax()])
 
     label_records = []
     for w_idx in range(n_windows):
@@ -158,6 +171,33 @@ def generate_telemetry(config: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     labels_df = pd.DataFrame(label_records)
 
     return df, labels_df
+
+
+def scale_sensors(
+    df: pd.DataFrame, labels: pd.DataFrame, feature_cols: list, train_end: int
+) -> np.ndarray:
+    """Put every sensor on the same scale, learned from fault-free training readings."""
+    fit_rows = np.arange(len(df)) < train_end
+    for w in labels[labels["label"] == 1].itertuples():
+        fit_rows[w.start_index : w.end_index] = False
+    if not fit_rows.any():
+        raise ValueError("No fault-free training readings to learn the scale from.")
+    data = df[feature_cols].to_numpy(dtype=float)
+    mean = data[fit_rows].mean(axis=0)
+    std = data[fit_rows].std(axis=0)
+    return (data - mean) / np.where(std > 0, std, 1.0)
+
+
+def has_stuck_sensor(windows: np.ndarray, min_run: int = 5) -> np.ndarray:
+    """Flag windows where any sensor repeats one exact value `min_run` times in a row.
+
+    `windows` has shape (windows, readings, sensors).
+    """
+    same = np.diff(windows, axis=1) == 0
+    if same.shape[1] < min_run - 1:
+        return np.zeros(len(windows), dtype=bool)
+    runs = np.lib.stride_tricks.sliding_window_view(same, min_run - 1, axis=1)
+    return runs.all(axis=-1).any(axis=(1, 2))
 
 
 def main() -> None:

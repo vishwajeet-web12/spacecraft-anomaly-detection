@@ -26,9 +26,10 @@ def main():
     y_true = df["true_label"].values
     errors = df["reconstruction_error"].values
     y_pred = df["predicted_label"].values
+    stuck = df["stuck_sensor"].values.astype(bool)
 
     def metrics_at(thr):
-        pred = (errors > thr).astype(int)
+        pred = ((errors > thr) | stuck).astype(int)
         tp = int(((pred == 1) & (y_true == 1)).sum())
         fp = int(((pred == 1) & (y_true == 0)).sum())
         fn = int(((pred == 0) & (y_true == 1)).sum())
