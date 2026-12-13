@@ -322,8 +322,10 @@ elif page == "3. Detect":
         fig.add_trace(go.Scatter(x=flagged["start_index"], y=flagged["reconstruction_error"],
                                  mode="markers", name="Alarm",
                                  marker=dict(color=AMBER, symbol="diamond", size=8)))
-        fig.add_hline(y=level, line=dict(color=RED, dash="dash"), annotation_text="Alarm level")
-        st.plotly_chart(style(fig, "Window start (reading number)", "Surprise score"))
+        fig.add_hline(y=level, line=dict(color=RED, dash="dash"))
+        fig.update_yaxes(type="log")
+        st.plotly_chart(style(fig, "Window start (reading number)", "Surprise score (log scale)"))
+        st.caption("The dashed red line is the alarm level.")
         st.download_button("Download results (CSV)", r.to_csv(index=False).encode(),
                            "anomaly_results.csv", "text/csv")
         next_step("Next: see where it struggles", "4. Evaluate")
@@ -356,14 +358,25 @@ elif page == "4. Evaluate":
                                                      max_value=1.0, format="percent")})
 
     st.subheader("How well do the two groups separate?")
+    # Scores span several powers of ten, so group them on a logarithmic scale.
+    logs = np.log10(np.clip(errors, 1e-6, None))
+    edges = np.linspace(min(logs.min(), np.log10(level)), logs.max() + 1e-9, 41)
     fig = go.Figure()
     for mask, name, color in ((truth == 0, "Normal", BLUE), (truth == 1, "Faulty", AMBER)):
-        fig.add_trace(go.Histogram(x=errors[mask], name=name, marker_color=color,
-                                   opacity=0.65, histnorm="probability density"))
+        counts = np.histogram(logs[mask], edges)[0]
+        fig.add_trace(go.Bar(x=(edges[:-1] + edges[1:]) / 2, width=np.diff(edges),
+                             y=100 * counts / max(mask.sum(), 1), name=name,
+                             marker_color=color, opacity=0.65,
+                             customdata=10 ** np.column_stack([edges[:-1], edges[1:]]),
+                             hovertemplate="Score %{customdata[0]:.3g} to "
+                                           "%{customdata[1]:.3g}<br>%{y:.1f}% of group"))
     fig.update_layout(barmode="overlay")
-    fig.add_vline(x=level, line=dict(color=RED, dash="dash"), annotation_text="Alarm level")
-    st.caption("Stuck sensors raise an alarm through a separate rule, whatever their score.")
-    st.plotly_chart(style(fig, "Surprise score", "Density"))
+    fig.add_vline(x=float(np.log10(level)), line=dict(color=RED, dash="dash"),
+                  annotation_text="Alarm level")
+    ticks = np.arange(np.floor(edges[0]), np.ceil(edges[-1]) + 1)
+    fig.update_xaxes(tickvals=ticks, ticktext=[f"{10 ** t:g}" for t in ticks])
+    st.plotly_chart(style(fig, "Surprise score (each step is 10 times larger)",
+                          "Share of group (%)"))
 
     with st.expander("Compare every strictness level"):
         st.caption("Uses the test answers, so picking the best row here would overstate "
