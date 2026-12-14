@@ -1,231 +1,103 @@
-# Spacecraft Anomaly Detection Project
+# Spacecraft Anomaly Detection
 
-## Live Demo
+An LSTM autoencoder that learns what normal spacecraft telemetry looks like and flags readings that do not match it.
 
-Try the deployed Streamlit app: [Spacecraft Anomaly Detection · Streamlit](https://spacecraft-anomaly-detection-duxrnbek2bcc5mmksjeeza.streamlit.app/)
+[Live demo](https://spacecraft-anomaly-detection-duxrnbek2bcc5mmksjeeza.streamlit.app/)
 
-## Project Summary
+## The problem
 
-This project delivers a complete, end-to-end system for unsupervised anomaly detection on spacecraft telemetry data. The core capability uses an LSTM autoencoder trained exclusively on nominal (normal) sensor windows; anomalous windows produce significantly higher reconstruction error, enabling automated flagging for ground-based review.
+Spacecraft send more sensor readings than anyone can watch by hand, and labelled examples of real failures are rare. This project asks how well a model can spot faults when it is trained only on normal data.
 
-The implementation spans four interconnected components: synthetic data generation with physically-motivated anomaly types, model training using both TensorFlow/Keras and pure-Numpy backpropagation, real-time anomaly scoring via a web interface, and comprehensive evaluation with threshold tuning and performance visualization.
+The telemetry is simulated. It covers five sensors: battery voltage, motor temperature, two gyroscope axes and solar current.
 
-## Problem Addressed
+## How it works
 
-Spacecraft operations generate continuous telemetry streams from diverse sensors—battery voltage, motor temperature, gyroscope axes, solar current. Detecting deviations from normal operation is critical for mission safety, but labeled anomaly data is rarely available on orbit. This project demonstrates a practical approach: train on normal-only data, score held-out windows, and surface candidates for operator review.
+1. **Simulate** 50,000 readings and add faults to about 8% of the 50-reading windows.
+2. **Scale** each sensor using fault-free readings from the training period.
+3. **Train** the autoencoder on fault-free windows from the first 60% of the data.
+4. **Set the alarm level** at the 95th percentile of the training reconstruction errors.
+5. **Detect** on the remaining 40%. A window is flagged if its error is above the alarm level, or if a sensor repeats exactly the same value five or more times in a row.
 
-## What Was Implemented
+| Fault | What the simulator does |
+|---|---|
+| Drift | Adds a steadily growing offset |
+| Spike | Adds a sudden fixed offset |
+| Dropout | Freezes a sensor at one value |
+| Noise burst | Adds extra random noise |
 
-### Data Generation Module
+## Results
 
-Creates synthetic telemetry datasets with four injected anomaly types:
+Test period: 1,996 windows, 127 of them faulty. NumPy backend, default settings, one training run.
 
-- **Sensor drift**: Gradual voltage shift over a window of timesteps
-- **Spike**: Transient voltage surge lasting several steps
-- **Dropout**: Complete loss of one sensor channel for a subset of steps
-- **Noise burst**: Added Gaussian white noise exceeding normal variance
+| Method | Faults caught | False alarms |
+|---|---|---|
+| Simple baseline and stuck-sensor rule | 116 | 101 |
+| LSTM alone | 101 | 104 |
+| LSTM and stuck-sensor rule | 127 | 104 |
 
-Sensors are scaled using fault-free training readings before they reach the model.
+The baseline scores each window by the mean squared value of its scaled readings.
 
-The generator produces two CSV files:
+![Distribution of reconstruction errors for normal and faulty windows](evaluation/plots/error_distribution.png)
 
-- `telemetry.csv` — raw time-series data with timestamps and five sensor channels
-- `anomaly_labels.csv` — window-level labels identifying anomaly type or normal operation
+### Limitations
 
-Key parameters controllable via `configs/config.yaml`:
+- About 45% of alarms are false (104 of 231).
+- The data is simulated. Fault sizes are the same for every sensor, so they are very large on quiet sensors such as the gyroscope and easy to detect there.
+- The stuck-sensor rule matches how the simulator creates dropouts. Real sensors can repeat values during normal operation.
+- The results come from one dataset and one random seed.
+- The alarm level is fixed after training and would need recalibrating if normal behaviour changed.
 
-- Total timesteps and anomaly fraction
-- Window length (`seq_length`) and stride for sliding-window extraction
-- Sensor definitions with names and units
-- Random seed for reproducibility
-
-### Model Architecture
-
-Two complementary implementations:
-
-**NumPy version**: Pure Python/Numpy backpropagation-through-time. Includes custom `LSTMCell`, `LSTMRecurrent`, and `Dense` classes with Adam updates written in NumPy. Accepts `epochs`, `batch_size`, and `learning_rate` in the constructor. Useful for environments where TensorFlow is unavailable or for educational study of the learning dynamics.
-
-**TensorFlow/Keras version**: Wrapper around `tf.keras.layers.LSTM` and `tf.keras.Model`. Compiles with mean-squared-error loss and the Adam optimizer. Training uses `model.fit()`. The constructor does **not** accept `epochs` or `batch_size`; those are passed to `fit()`. Requires `tensorflow` to be installed.
-
-Both implementations expose a consistent API:
-
-- `forward(x)` — returns reconstructed output and cache for gradient accumulation
-- `reconstruction_error(x)` — per-window MSE between input and reconstruction
-- `fit(x, **kwargs)` — training method (backend-dependent)
-- `save_weights(path)` / `load_weights(path)` — persistence
-- `history` attribute — training loss curve
-
-A factory function `LSTMAutoencoder(config, use_keras=True/False)` selects the backend at instantiation time.
-
-### Training Script
-
-Orchestrates the training workflow:
-
-1. Loads config and generates windowed data from full telemetry
-2. Filters to normal-only windows for training (anomalous windows excluded)
-3. Instantiates the model (Keras or NumPy as configured)
-4. Trains and computes reconstruction-error threshold from the 95th percentile of training-window errors
-5. Persists model weights, config, and threshold to disk
-
-### Streamlit Dashboard
-
-A dark-themed app (`streamlit_app.py`, theme in `.streamlit/config.toml`) with five pages:
-
-- **Overview**: the problem and the method in plain words
-- **1. Create data**: simulate telemetry and view each sensor
-- **2. Train**: train on fault-free windows from the training period only
-- **3. Detect**: score the later, unseen period and download the results
-- **4. Evaluate**: try other strictness levels, see faults caught by type and compare error distributions
-
-The alarm level always comes from normal training errors. A separate rule also flags any sensor that repeats exactly the same value five or more times in a row.
-
-## Evaluation Metrics Detailed
-
-All metrics are computed from the confusion matrix counts:
-
-- **True Positives (TP)**: windows flagged as anomaly and truly anomalous
-- **False Positives (FP)**: windows flagged as anomaly but actually normal
-- **False Negatives (FN)**: windows not flagged but actually anomalous
-- **True Negatives (TN)**: windows not flagged and truly normal
-
-Derived metrics:
-
-- **Precision** = TP / (TP + FP) — proportion of flagged windows that are genuine anomalies
-- **Recall** = TP / (TP + FN) — proportion of actual anomalies that were flagged
-- **F1 Score** = 2 · (Precision · Recall) / (Precision + Recall) — harmonic mean, balances the two
-- **Accuracy** = (TP + TN) / total windows (reported contextually)
-
-The dashboard additionally provides:
-
-- **Threshold percentile**: the percentage of training-window errors used as the cutoff (e.g., 95th percentile means only the top 5% of reconstruction errors are flagged)
-- **Strictness comparison**: precision, recall and F1 at each percentile (on the Evaluate page)
-- **Per-window reconstruction error**: numeric value available in the results CSV for post-hoc analysis
-
-## Configuration
-
-The YAML config centralizes all modifiable parameters. Key sections:
-
-```yaml
-data:
-  n_samples: 10000
-  n_features: 5
-  sensors:
-    - name: battery_voltage
-      unit: V
-    - name: motor_temperature
-      unit: C
-    - name: gyro_x
-      unit: deg/s
-    - name: gyro_y
-      unit: deg/s
-    - name: solar_current
-      unit: A
-  train_frac: 0.6
-  random_seed: 42
-window:
-  seq_length: 50
-  stride: 10
-  n_anomalies: 8
-model:
-  latent_dim: 20
-  lstm_units: 64
-  dropout: 0.2
-  learning_rate: 0.001
-  epochs: 30
-  batch_size: 32
-anomaly:
-  anomaly_frac: 0.08
-  threshold_percentile: 95
-```
-
-## Quick-Start Usage
+## Run it
 
 ```bash
-# 1. Clone the repository
-git clone <repo-url>
+git clone https://github.com/vishwajeet-web12/spacecraft-anomaly-detection
 cd spacecraft-anomaly-detection
 
-# 2. Create and activate a virtual environment
 python -m venv .venv
-# Windows:
-.venv\Scripts\activate
-# macOS / Linux:
-source .venv/bin/activate
-
-# 3. Install dependencies
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-# For Keras backend:
-pip install tensorflow
 
-# 4. Generate synthetic telemetry
-python -m streamlit run streamlit_app.py  # opens browser
-# Or: python data/telemetry_generator.py --config configs/config.yaml
-
-# 5. Train model via Streamlit → "2. Train" page
-# Or: python training/train.py
-
-# 6. Run anomaly detection → "3. Detect" page
-# 7. Review results → "4. Evaluate" page
+streamlit run streamlit_app.py
 ```
 
-## Project History (Key Development Milestones)
+In the app, work through **Create data**, **Train**, **Detect** and **Evaluate**.
 
-- **Initial framework**: LSTM autoencoder architecture selected for unsupervised reconstruction-based anomaly detection
-- **Data pipeline**: Synthetic generator with four anomaly types; sliding-window extraction at config‑specified seq_length and stride
-- **Model dual implementation**: NumPy backprop from scratch for educational transparency; Keras wrapper for production speed
-- **Training fixes**: Resolved KeyError on `anomaly_frac`; fixed Pandas `loc`/`iloc` mismatch; added dropout/learning‑rate/epochs/batch_size parameters to constructor signatures
-- **Keras integration**: Stripped `learning_rate` from `model.fit()` call; added `keras_kwargs` stripping of `epochs`/`batch_size`; ImportError guard with `st.error` + `st.stop()`; branched NumPy/keras training loops to avoid `'KerasLSTMAutoencoder' object has no attribute 'rng'`
-- **Dashboard redesign**: Mission-control dark theme; custom-styled metrics cards; confusion matrix with color-coded cells; Plotly‑based error timelines and distributions; interactive threshold slider; sensitivity search grid
-- **Evaluation completeness**: Added best-F1 threshold search; precision/recall/F1 display at operating threshold; downloadable results CSV; confusion matrix in both pages
-
-## Strengths & Limitations
-
-**Strengths**
-
-- End‑to‑end pipeline from data generation through web‑based evaluation
-- Two backend options accommodate different computational environments
-- Config‑driven so parameters change without code edits
-- Professional web interface usable by non‑technical operations personnel
-- Transparent metrics: every number traces back to confusion‑matrix counts
-
-**Limitations**
-
-- On 127 faulty test windows (NumPy backend, default settings), the LSTM plus the stuck-sensor rule caught 127 with 104 false alarms; the LSTM alone caught 101. A simple baseline (mean squared scaled reading per window) plus the same rule caught 116 with 101. The rule matches how the simulator creates dropouts, so real telemetry may behave differently.
-- Synthetic data only; real NASA telemetry integration requires filling URL stubs in `nasa_downloader.py`
-- LSTM autoencoder assumes anomalies manifest as increased reconstruction error; subtle temporal patterns may need additional feature engineering
-- Threshold fixed at training time; concept drift in on-orbit operations would require periodic re‑calibration
-- NumPy training is considerably slower than Keras; not recommended for large datasets or tight iteration cycles
-
-## Getting Real Data (Future Step)
-
-The `data/nasa_downloader.py` file contains placeholder URLs for NASA SMAP satellite and Curiosity rover telemetry archives. To use real data:
-
-1. Visit `https://data.nasa.gov` and search for "SMAP telemetry" or "Curiosity rover telemetry"
-2. Locate the current API endpoint or CSV download link
-3. Replace `SMAP_TELEMETRY_URL` and `CURIOSITY_TELEMETRY_URL` in `nasa_downloader.py` with the actual endpoints
-4. Run `download_smap_telemetry()` or `download_curiosity_telemetry()` to fetch and standardize the data
-5. The `_standardize_columns()` helper will rename NASA columns to the canonical names used throughout this project (battery_voltage, motor_temperature, gyro_x, gyro_y, solar_current)
-
-## Contact & Contribution
-
-This project was developed as a complete implementation exercise covering data engineering, model development, and production‑grade web deployment. Contributions—such as real-data integration, additional anomaly types, or alert-system extensions—are welcome via pull request.
-
-This project demonstrates proficiency in deep learning for time‑series analysis, Python package modularity, Streamlit web‑application development, and end‑to‑end project delivery from concept to deployed interface.
-
----
-
-## Git Commands (Quick Reference)
+The same pipeline runs from the command line:
 
 ```bash
-# Initialize and push to GitHub
-git init
-git add .
-git commit -m "initial: Spacecraft Anomaly Detection project"
-git remote add origin https://github.com/your-username/spacecraft-anomaly-detection.git
-git branch -M main
-git push -u origin main
+python data/telemetry_generator.py
+python training/train.py
+python training/anomaly_detector.py
+python evaluation/evaluate.py
+python evaluation/visualize.py
 ```
 
----
+Training and detection overwrite the saved data, weights and results in the repository.
 
-Built with ❤️ for spacecraft health monitoring — demonstrating proficiency in deep learning, time‑series analysis, and production‑ready Python deployment.
+## Project layout
+
+```
+streamlit_app.py   Web app
+configs/           Settings and the saved alarm level
+data/              Telemetry simulator and generated data
+models/            LSTM autoencoder and saved weights
+training/          Training and detection scripts
+evaluation/        Metrics and plots
+tests/             Pipeline tests
+```
+
+Settings such as the number of readings, window length and training rounds are in `configs/config.yaml`.
+
+## Model
+
+The default backend is an LSTM autoencoder written in NumPy, including backpropagation through time and the Adam optimiser. A TensorFlow/Keras backend is also included, but the results above do not use it and it has not been tested with the current pipeline.
+
+## Next steps
+
+- Test on real spacecraft telemetry.
+- Reduce false alarms.
+- Repeat the comparison across several simulated datasets.
+
+## Author
+
+[Vishwajeet](https://github.com/vishwajeet-web12)
